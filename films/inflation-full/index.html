@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Jimmy erklärt: Inflation, Teil 1</title>
+<link rel="stylesheet" href="/core/fonts/fonts.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// «Jimmy erklärt: Inflation, Teil 1» — full film, Sci-Fi Sitcom Toon grammar, 1080×1920, voice: Leon (ElevenLabs, Creator).
+// No burned-in subtitles: captions are added in CapCut/TikTok from the voice itself. Keep the band below y ≈ 1450 free.
+import { clamp, lerp, hash, TAU } from '/core/lib.js';
+import { init, g, push, pop, translate, rotate, scale, shape, fillOnly, stroke, ell, arc, spline, rr, rect, noodle, quad, dot, text, frame, INK } from '/styles/scifi-toon/demo/toon.js';
+import { eye, mouth, hand } from '/styles/scifi-toon/demo/chars.js';
+import { seg, ss, eo, eio, backE, jit, on12, blinkAt, bust, receipt, wallet, priceGun, portal, creature, bandsW, pizzeria, hallway, inflationWorld } from './toonkit.js';
+
+const W = 1080, H = 1920, DUR = 98.6; window.DUR = DUR;
+// 1.12.: every section re-recorded (voice/stimme_v4.wav, sections joined with short pauses; the "Warenkorb" part is gone).
+// After the new intro the old scenes run on a warped clock: PIECES pairs [new time, old time, jump?]; between two pairs the
+// clock runs linearly, except after a jump pair, where the frame holds until the next section cuts in.
+const S2 = 20.02, S3 = 48.71, S4 = 69.12, S5 = 87.04, S6 = 95.02;
+const sec = (base, pairs) => pairs.map(([n, o]) => [base + n, o, false]);
+const PIECES = [
+  [10.70, 9.06], [12.76, 10.45], [13.00, 10.86], [17.18, 14.70], [18.37, 15.00], [19.57, 16.16]].map(([n, o]) => [n, o, false]).concat(
+  sec(S2, [[0, 16.56], [3.45, 19.43], [4.08, 20.0], [4.45, 20.22], [7.33, 22.64], [7.81, 23.12], [8.81, 24.11], [9.18, 24.43], [11.69, 26.82], [11.98, 27.13],
+    [13.57, 28.66], [13.95, 29.20], [16.73, 31.15], [16.97, 31.41], [18.26, 33.27], [18.44, 33.60], [18.99, 34.74], [19.35, 35.18], [20.43, 35.80], [22.47, 36.05],
+    [25.70, 38.80], [27.20, 39.60], [28.19, 41.30]]),
+  sec(S3, [[0, 50.43], [6.57, 55.49], [7.17, 55.71], [7.75, 57.0], [8.86, 58.84], [11.29, 61.15], [15.21, 64.97], [19.91, 69.84]]),
+  sec(S4, [[0, 70.10], [0.55, 70.24], [2.16, 71.18], [5.42, 74.27], [5.98, 74.80], [8.16, 75.77], [8.52, 76.29], [11.85, 79.06], [14.05, 81.14],
+    [15.44, 82.45], [16.86, 83.85], [17.47, 84.48]]),
+  sec(S5, [[0, 84.96], [7.38, 91.43]]),
+  sec(S6, [[0, 92.85], [1.91, 94.54]]));
+PIECES[PIECES.findIndex(p => p[1] === 41.30)][2] = true;   // skip the old "Warenkorb" part
+PIECES[PIECES.findIndex(p => p[1] === 91.43)][2] = true;   // skip the old sigh close-up
+const warp = t => { const P = PIECES, n = P.length; if (t <= P[0][0]) return P[0][1] + (t - P[0][0]);
+  for (let i = 0; i < n - 1; i++) if (t < P[i + 1][0]) return P[i][2] ? P[i][1] + Math.min(t - P[i][0], .01) : P[i][1] + (t - P[i][0]) * (P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]);
+  return P[n - 1][1] + (t - P[n - 1][0]); };
+const unwarp = o => { const P = PIECES, n = P.length; if (o < P[0][1]) return P[0][0] + (o - P[0][1]);
+  for (let i = 0; i < n - 1; i++) if (o < P[i + 1][1]) { if (P[i][2]) return o - P[i][1] <= .01 ? P[i][0] + (o - P[i][1]) : null;
+    return P[i][0] + (o - P[i][1]) * (P[i + 1][0] - P[i][0]) / (P[i + 1][1] - P[i][1]); }
+  return P[n - 1][0] + (o - P[n - 1][1]); };
+const NEWCUT = unwarp(9.25); let REAL = 0;
+const c = document.getElementById('c'); init(c);
+const ENV = await (await fetch('env.json')).json();
+const env = t => { const i = Math.floor(t * 24); return i >= 0 && i < ENV.length ? ENV[i] : 0; };
+const talk = () => clamp(env(on12(REAL)) * 1.1, 0, 1);   // lip sync always reads the real clock
+const pop12 = (t, t0) => { const u = on12(t) - t0; return u <= 0 ? 0 : u < .17 ? lerp(0, 1.2, u / .17) : u < .34 ? lerp(1.2, 1, (u - .17) / .17) : 1; };
+function cam(cx, cy, z, sh = 0, t = 0) { const [a, b] = jit(t, sh, 99); translate(540 + a, 960 + b); scale(z); translate(-cx, -cy); }
+const EV = []; const ev = (t, type, o = {}) => EV.push({ t, type, ...o });
+
+// ———— small props ————
+function tagShape(x, y, k, str, a = 0, col = '#ffbc42') {
+  push(); translate(x, y); scale(k); rotate(a);
+  shape([[-70, -42], [44, -42], [78, 0], [44, 42], [-70, 42]], { fill: col, shade: () => fillOnly(rect(-70, 12, 160, 40), '#e09f1f') });
+  shape(ell(50, 0, 9, 9, 10), { fill: '#fff', lw: 5 });
+  text(str, -14, 3, { font: '700 32px Fredoka', fill: INK }); pop();
+}
+function sign(x, y, str, k = 1, { fill = '#fff3d6', size = 76, rot = -.04, w = null } = {}) {
+  if (k <= 0) return;
+  push(); translate(x, y); scale(k); rotate(rot);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.font = `400 ${size}px "Lilita One"`; const tw = w || g.measureText(str).width + 60;
+  shape(rr(-tw / 2, -size * .8, tw, size * 1.5, 22), { fill, lw: 8 });
+  text(str, 0, size * .02, { font: `400 ${size}px "Lilita One"`, fill: INK }); pop();
+}
+function bigText(str, x, y, k, { size = 150, fill = '#fff3d6', shadow = '#f72585', rot = -.05 } = {}) {
+  if (k <= 0) return;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.translate(x, y); g.scale(k, k); g.rotate(rot);
+  g.font = `400 ${size}px "Lilita One"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = size * .16; g.strokeStyle = INK; g.fillStyle = shadow; g.strokeText(str, 7, 10); g.fillText(str, 7, 10);
+  g.lineWidth = size * .1; g.strokeText(str, 0, 0); g.fillStyle = fill; g.fillText(str, 0, 0); g.restore();
+}
+function termTag(t, t0, str, { y = 172, col = '#ffbc42' } = {}) {
+  if (t < t0) return; const n = Math.floor(clamp((t - t0) / .03, 0, str.length));
+  g.setTransform(1, 0, 0, 1, 0, 0); g.font = '700 34px "DejaVu Sans Mono", monospace'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = 'rgba(20,10,40,.78)'; g.fillRect(56, y - 42, g.measureText(str + '▌').width + 40, 58);
+  g.fillStyle = col; g.fillText(str.slice(0, n) + (Math.floor(t * 4) % 2 ? '▌' : ' '), 76, y);
+}
+function chipsBag(x, y, s, a = 0) {
+  push(); translate(x, y); rotate(a); scale(s);
+  shape([[-60, -90], [60, -90], [70, -70], [66, 80], [74, 96], [-74, 96], [-66, 80], [-70, -70]], { fill: '#e63946', shade: () => fillOnly(rect(20, -90, 60, 190), '#b52a35') });
+  shape(ell(0, 4, 38, 32, 20), { fill: '#ffd166', lw: 5 }); stroke([[-56, -74], [56, -74]], 5); pop();
+}
+function burger(x, y, s) {
+  push(); translate(x, y); scale(s);
+  shape(spline([[-130, 30], [130, 30], [120, 70], [-120, 70]]), { fill: '#e9a84c' });        // bottom bun
+  shape(rr(-140, -10, 280, 44, 20), { fill: '#6f4518' });                                   // patty
+  shape([[-150, -14], [150, -14], [120, 10], [80, -4], [40, 12], [0, -4], [-40, 12], [-80, -4], [-120, 10]], { fill: '#ffd60a' });   // cheese
+  shape(rr(-146, -50, 292, 40, 18), { fill: '#6f4518' });
+  shape(spline([[-150, -40], [-150, -60], [-120, -70], [130, -70], [150, -55], [150, -40]], false).concat([[150, -44], [-150, -44]]), { fill: '#80b918' });
+  shape([...arc(0, -70, 150, 110, Math.PI, TAU, 26), [150, -70]], { fill: '#e9a84c', shade: () => { for (let i = 0; i < 9; i++) fillOnly(ell(-90 + i * 22, -110 - (i % 2) * 30, 7, 4, 8), '#fff3d6', { boil: .2 }); } });
+  pop();
+}
+function coin(x, y, r, label = '€') { shape(ell(x, y, r, r, 30), { fill: '#ffbc42', shade: () => fillOnly(ell(x + r * .4, y + r * .2, r * .6, r * .8, 16), '#e09f1f') }); text(label, x, y + 2, { font: `700 ${Math.round(r)}px Fredoka`, fill: INK }); }
+function bill(x, y, s, a = 0, half = 0) {     // a made-up note, no real banknote design
+  push(); translate(x, y); rotate(a); scale(s);
+  const sp = half * 60;
+  for (const sd of half ? [-1, 1] : [0]) {
+    const x0 = sd < 0 ? -200 - sp : sd > 0 ? sp : -200, w = sd ? 200 : 400;
+    shape(rr(x0, -100, w, 200, 14), { fill: '#95d5b2', shade: () => fillOnly(rect(x0, 40, w, 60), '#74c69d') });
+  }
+  if (!half) { shape(ell(0, 0, 60, 60, 24), { fill: '#d8f3dc', lw: 5 }); text('100', 0, 4, { font: '700 54px Fredoka', fill: INK }); text('100', -150, -60, { font: '700 30px Fredoka', fill: INK }); }
+  else { text('50', -100 - sp, 4, { font: '700 54px Fredoka', fill: INK }); text('50', 100 + sp, 4, { font: '700 54px Fredoka', fill: INK }); }
+  pop();
+}
+function scissors(x, y, s, open) {
+  push(); translate(x, y); scale(s);
+  for (const sd of [-1, 1]) { push(); rotate(sd * open * .5); shape([[0, -10], [170, -6 * sd], [180, 0], [0, 10]], { fill: '#dee2e6' }); shape(ell(-50, sd * 26, 30, 22, 18), { fill: '#e63946' }); pop(); }
+  dot(0, 0, 8); pop();
+}
+function cart(x, y, s, items, t) {
+  push(); translate(x, y); scale(s);
+  stroke([[-260, -260], [-200, -260]], 10);
+  shape([[-200, -260], [200, -260], [170, -60], [-170, -60]], { fill: 'rgba(255,255,255,.35)', lw: 8 });
+  for (let i = 1; i < 5; i++) stroke([[-200 + i * 80, -260], [-170 + i * 68, -60]], 4);
+  stroke([[-170, -60], [-150, 0], [170, 0]], 8);
+  for (const wx of [-120, 130]) shape(ell(wx, 20, 26, 26, 16), { fill: '#495057' });
+  items.forEach(([fn, t0], i) => { if (t < t0) return; const u = eo(seg(t, t0, t0 + .3)), bx = -130 + (i % 3) * 120, by = lerp(-700, -190 - Math.floor(i / 3) * 80, u);
+    push(); translate(bx, by); rotate((hash(i) - .5) * .5); fn(); pop(); });
+  pop();
+}
+const icons = {
+  house: () => { shape([[-50, 0], [-50, -60], [0, -100], [50, -60], [50, 0]], { fill: '#e76f51' }); shape(rect(-14, -40, 28, 40), { fill: '#6f4518', lw: 5 }); },
+  food: () => { shape(ell(0, -45, 48, 44, 24), { fill: '#e63946' }); stroke([[0, -88], [6, -108]], 6); shape(ell(18, -100, 18, 9, 10), { fill: '#80b918', lw: 5 }); },
+  fuel: () => { shape(rr(-40, -100, 80, 100, 10), { fill: '#d62828' }); shape(rr(-20, -118, 30, 20, 6), { fill: '#495057', lw: 5 }); },
+  phone: () => { shape(rr(-34, -110, 68, 110, 12), { fill: '#343a40' }); fillOnly(rr(-26, -100, 52, 84, 6), '#ffbc42'); },
+  hair: () => { push(); scale(.45); scissors(0, -100, 1, .4); pop(); },
+};
+function scoreboard(x, y, val, sub) {
+  push(); translate(x, y);
+  shape(rr(-380, -230, 760, 400, 30), { fill: '#14213d', shade: () => fillOnly(rect(-380, 120, 760, 60), '#0b1428') });
+  text(sub, 0, -160, { font: '700 40px Fredoka', fill: '#ffbc42' });
+  text(val, 0, 10, { font: '400 200px "Lilita One"', fill: '#fff3d6' });
+  for (const sx of [-260, 260]) stroke([[sx, 170], [sx, 330]], 12);
+  pop();
+}
+function bolt(x, y, s, t, o = 0) {   // energy as a little lightning creature
+  push(); translate(x, y + 10 * Math.sin(t * 8)); scale(s);
+  shape([[-40, -220], [70, -220], [20, -70], [90, -70], [-50, 170], [-10, 0], [-80, 0]], { fill: '#ffd60a', shade: () => fillOnly(rect(20, -230, 100, 420), '#f4b400') });
+  eye(-14, -150, 18, 22, { look: [-.4, 0], skin: '#ffd60a', lw: 5 }); eye(22, -150, 18, 22, { look: [-.4, 0], skin: '#ffd60a', lw: 5 });
+  mouth(6, -105, 34, { o, sm: .4, lw: 5 }); pop();
+}
+function wheel(x, y, r, t, spin) {
+  push(); translate(x, y);
+  shape(ell(0, 0, r, r, 60), { fill: 'rgba(255,255,255,.18)', lw: 10 });
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + spin; stroke([[Math.cos(a) * (r - 30), Math.sin(a) * (r - 30)], [Math.cos(a) * r, Math.sin(a) * r]], 6); }
+  stroke([[0, 0], [-r * .6, r + 80]], 12); stroke([[0, 0], [r * .6, r + 80]], 12); dot(0, 0, 16);
+  pop();
+}
+function bench(x, y) { shape(rr(x - 300, y - 40, 600, 40, 10), { fill: '#8d6e4f' }); stroke([[x - 250, y], [x - 250, y + 110]], 12); stroke([[x + 250, y], [x + 250, y + 110]], 12); }
+function clock(x, y, r, t) {
+  shape(ell(x, y, r, r, 40), { fill: '#f8f9fa', lw: 8 });
+  const a1 = t * 6 - Math.PI / 2, a2 = t * .5 - Math.PI / 2;
+  stroke([[x, y], [x + Math.cos(a1) * r * .8, y + Math.sin(a1) * r * .8]], 6); stroke([[x, y], [x + Math.cos(a2) * r * .5, y + Math.sin(a2) * r * .5]], 9);
+}
+function arrow(x, y, k, dir = 1, col = '#e63946') {   // dir 1 = up, −1 = down
+  push(); translate(x, y); scale(k, k * dir);
+  shape([[-40, 60], [-40, -20], [-90, -20], [0, -120], [90, -20], [40, -20], [40, 60]], { fill: col }); pop();
+}
+function cushion(x, y, s, label) {
+  push(); translate(x, y); scale(s);
+  shape(spline([[-200, -40], [0, -70], [200, -40], [220, 30], [0, 60], [-220, 30]]), { fill: '#ff8fab', shade: () => fillOnly(ell(80, 20, 120, 40, 20), '#f26a8d') });
+  text(label, 0, -4, { font: '400 70px "Lilita One"', fill: INK }); pop();
+}
+function spiral(cx, cy, t, col = '#6c757d') {
+  const pts = []; for (let i = 0; i <= 120; i++) { const u = i / 120, a = u * 5.2 * Math.PI, r = 380 * (1 - u * .85); pts.push([cx + Math.cos(a) * r, cy - 200 + u * 700 + Math.sin(a) * r * .25]); }
+  stroke(pts, 26, { line: col }); stroke(pts, 8);
+}
+
+// ———— worlds (new ones; one palette each, cyan stays with the price gun) ————
+const room = () => { bandsW(['#cdb4db', '#c3a6d4', '#b998cd'], -1200, 1500); shape(rect(-2000, 1450, 5000, 900), { fill: '#9d7cbf' }); };
+const kiosk = t => { bandsW(['#e9c46a', '#e2b752', '#dba944'], -1200, 1500);
+  for (let r = 0; r < 3; r++) shape(rect(-400, 420 + r * 340, 1880, 40), { fill: '#8a5a44', shade: () => fillOnly(rect(-400, 440 + r * 340, 1880, 20), '#6b4333') });
+  shape(rect(-2000, 1450, 5000, 900), { fill: '#bc6c25' }); };
+const grill = () => { bandsW(['#b7e4c7', '#a7d9b9', '#95d5b2'], -1200, 1500); shape(rect(-2000, 1300, 5000, 900), { fill: '#2d6a4f', shade: () => fillOnly(rect(-2000, 1300, 5000, 50), '#1b4332') }); };
+const market = () => { bandsW(['#fefae0', '#f6f0cf', '#efe6bd'], -1200, 1500);
+  for (let i = -2; i < 8; i++) shape(rect(i * 230, 380, 200, 640), { fill: '#dda15e', shade: () => { for (let k = 0; k < 4; k++) fillOnly(rect(i * 230 + 12, 410 + k * 150, 176, 100), ['#e76f51', '#2a9d8f', '#e9c46a', '#f4a261'][(i + k + 8) % 4], { boil: .3 }); } });
+  shape(rect(-2000, 1450, 5000, 900), { fill: '#606c38' }); };
+const vault = () => { bandsW(['#1b4332', '#22553f', '#2d6a4f'], -1200, 1500); shape(rect(-2000, 1450, 5000, 900), { fill: '#081c15' }); };
+const park = () => { bandsW(['#c5e1a5', '#b8d98f', '#aed581'], -1200, 1500); shape(rect(-2000, 1450, 5000, 900), { fill: '#7cb342' }); };
+const grey = () => { bandsW(['#adb5bd', '#a3abb3', '#9aa1a8'], -1200, 1500); shape(rect(-2000, 1450, 5000, 900), { fill: '#6c757d' }); };
+const darkRoom = () => { bandsW(['#1d1b2f', '#24213a', '#2b2745'], -1200, 2400); };
+
+// ———— the timeline: every scene is [start, draw] ————
+// times come from the voice's pauses and syllable peaks (see films/inflation-full/TREATMENT.md)
+const SC = [];
+const scene = (t0, fn) => SC.push([t0, fn]);
+
+// A · the date
+scene(0, t => { const u = seg(t, 0, 2.7), panic = seg(t, 1.5, 1.8);
+  push(); cam(540, 1130, 1 + .08 * u, 0, t); pizzeria(t); receipt(560, 1380, 1, -.12);
+  bust('date', 820, 1300, .95, { t, face: -.6, look: [-.6, .2], lid: .35 + .2 * panic, sm: -.2 * panic, blink: blinkAt(t, [.8]), arms: [{ sh: [-120, -200], h: [-160, 10], bend: 20 }] });
+  bust('du', 270, 1320, 1, { t, face: .5, look: panic ? [0, .7] : [.6, 0], brow: panic, jit: 5 * panic, pjit: panic > 0, sweat: panic > .5, o: .25 * panic, sm: -.6 * panic, blink: blinkAt(t, [.5]),
+    arms: [{ sh: [110, -200], h: [180, -40], bend: -30, prop: h => wallet(h, panic, t) }] });
+  pop(); });
+ev(0, 'cue'); ev(1.5, 'panic');
+// B · hallway: the accusation
+scene(2.7, t => { const lt = t - 2.7, point = backE(seg(lt, .45, .75));
+  push(); cam(540, 1150, 1, 0, t); hallway(t);
+  bust('ben', 760, 1420, 1, { t, face: -.4, lid: .55, look: [-.5, 0], o: .12 + .1 * Math.abs(Math.sin(on12(t) * 7)), mw: .7, arms: [{ sh: [-110, -200], h: [-40, -260], bend: 40, fist: true }] });
+  bust('du', lerp(-200, 260, eo(seg(lt, 0, .45))), 1440, 1, { t, face: .6, look: [.7, 0], brow: -1, o: .4 * seg(lt, .45, .6), sm: -.4, jit: 2,
+    arms: [{ sh: [110, -200], h: [lerp(150, 330, point), lerp(-60, -260, point)], bend: -20, ang: -.2 }] });
+  pop(); });
+ev(2.7, 'cut'); ev(3.15, 'point');
+// C · Ben, deadpan
+scene(4.84, t => { const lt = t - 4.84, twitch = lt > 1.0 && lt < 1.2;
+  push(); cam(760, 1060, 2.2 + .06 * seg(lt, 0, 1.6), 0, t); hallway(t);
+  bust('ben', 760, 1420, 1, { t, face: -.1, lid: twitch ? .3 : .6, look: lt > .6 ? [0, 0] : [-.6, 0], o: lt < .7 ? .12 + .1 * Math.abs(Math.sin(on12(t) * 7)) : 0, mw: .7, lower: .15,
+    arms: lt < .7 ? [{ sh: [-110, -200], h: [-40, -260], bend: 40, fist: true }] : [] });
+  pop(); });
+ev(4.84, 'cut'); ev(5.85, 'blip');
+// D · Jimmy and the price gun: a portal
+scene(6.46, t => { const lt = t - 6.46, aim = seg(lt, 1.3, 1.5), open = lt > 1.55 ? backE(seg(lt, 1.55, 1.9), .5) : 0;
+  push(); cam(540, 1180, 1.05, 0, t); hallway(t); portal(760, 820, 190, t, open);
+  bust('jimmy', 330, 1430, 1.05, { t, face: .3, lid: .45, look: lt > 1.7 ? [.8, 0] : [0, 0], o: talk(t), sm: .1, blink: blinkAt(t, [7.2]),
+    arms: [{ sh: [110, -200], h: [lerp(130, 230, aim), lerp(-40, -170, aim)], bend: -30, prop: h => priceGun(h, t, aim * (lt < 1.65 ? 1 : .5)) }] });
+  pop(); });
+ev(6.46, 'cut'); ev(7.76, 'aim'); ev(8.01, 'portal');
+// E · rush zoom, swirl, landing in the inflation world
+const LAND = 10.15;
+scene(9.25, t => { const lt = t - 9.25;
+  if (lt < .38) { push(); cam(760, 820, lerp(1.05, 7, eio(seg(lt, 0, .38))), 0, t); hallway(t); portal(760, 820, 190, t, 1); pop(); return; }
+  const sq = t > LAND ? Math.exp(-(t - LAND) * 7) * Math.cos((t - LAND) * 22) : 0, fly = seg(t, 9.75, LAND), yy = lerp(-300, 1500, eo(fly));
+  push(); cam(540, 1180, 1, t > LAND && t < LAND + .3 ? 8 : 0, t); inflationWorld(t);
+  push(); translate(540, yy); scale(1 - .22 * sq, 1 + .22 * sq + (fly < 1 ? .25 * (1 - fly) : 0)); translate(-540, -yy);
+  bust('du', 540, yy, 1, { t, look: [0, -.3], brow: 1, o: fly < 1 ? .9 : .5, mw: 1.3, sm: -.3, jit: t > LAND ? 3 : 0, pjit: true }); pop(); pop();
+  if (lt < .5) { const u = seg(lt, .38, .5); g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(540, 960, Math.max(1, 1400 * (1 - u)), 0, TAU, true); g.fillStyle = '#90e0ef'; g.fill('evenodd'); g.restore(); }
+  termTag(t, 9.85, '> WELT: INFLATION · Preise +∞'); });
+ev(9.25, 'rush'); ev(9.63, 'swirl'); ev(LAND, 'land');
+// F · the cymbal creature, then Jimmy deadpan, title
+const CL0 = 13.0, CL1 = 14.65, CLASH = []; for (let k = 0; CL0 + (k + .5) / 3 < CL1; k++) CLASH.push(+(CL0 + (k + .5) / 3).toFixed(3));
+scene(10.86, t => { const lt = t - 10.86;
+  if (t < 12.9) { push(); cam(540, 1250, 1, 0, t); inflationWorld(t);
+    bust('du', 300, 1520, .85, { t, face: .6, look: [.8, 0], brow: 1, o: .2, sm: -.5, jit: 3, pjit: true, sweat: true });
+    creature(lerp(1300, 760, eo(seg(lt, 0, .8))), 1500, .9, t, { look: [-.7, 0], o: .2, bob: 14 * Math.abs(Math.sin(t * 9)) * (lt < .8 ? 1 : .2) }); pop(); return; }
+  if (t < 14.75) { const ph = 2 * Math.PI * 3 * (t - CL0), gap = t > CL0 ? 34 + 120 * (.5 + .5 * Math.cos(ph)) : 160, hit = CLASH.some(x => t >= x && t < x + .08);
+    push(); cam(760, 1300, 1.7, hit ? 5 : 0, t); inflationWorld(t); creature(760, 1500, .9, t, { gap, o: hit ? .7 : .25, bob: hit ? 8 : 0 });
+    if (hit) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, cy = 1437; stroke([[760 + Math.cos(a) * 70, cy + Math.sin(a) * 70], [760 + Math.cos(a) * 130, cy + Math.sin(a) * 130]], 8); }
+    pop(); return; }
+  push(); cam(540, 1060, 2.0, 0, t); inflationWorld(t); bust('jimmy', 540, 1420, 1, { t, lid: .55, look: [0, 0], o: talk(t), sm: .1, blink: blinkAt(t, [15.9]) }); pop();
+  bigText('INFLATION', 540, 470, pop12(t, 15.5), { size: 168 });
+  if (t > 15.6) bigText('TEIL 1', 540, 600, pop12(t, 15.65), { size: 60, shadow: '#3a0ca3', fill: '#ffbc42' }); });
+ev(10.86, 'cut'); ev(10.9, 'squish'); ev(12.9, 'cut'); CLASH.forEach(x => ev(x, 'clash')); ev(14.75, 'cut'); ev(15.5, 'title');
+// G · terminal: inflare = aufblähen (over the shoulder onto a screen)
+scene(16.4, t => {
+  push(); cam(540, 960, 1, 0, t); darkRoom();
+  shape(rr(110, 360, 860, 700, 50), { fill: '#d6c7a1', shade: () => fillOnly(rect(800, 360, 200, 700), '#bfae86') });
+  shape(rr(170, 420, 740, 520, 30), { fill: '#14213d' });
+  shape(rr(420, 1060, 240, 90, 10), { fill: '#bfae86' });
+  shape(ell(180, 1620, 330, 300, 40), { fill: '#d96a0a' });   // Jimmy's shoulder and hood in the foreground
+  shape(ell(110, 1380, 150, 160, 30), { fill: '#5c3d2e' });
+  pop();
+  g.setTransform(1, 0, 0, 1, 0, 0); g.font = '700 58px "DejaVu Sans Mono", monospace'; g.textAlign = 'left'; g.fillStyle = '#ffbc42';
+  const L1 = '> inflare (lat.)', L2 = '= aufblähen';
+  g.fillText(L1.slice(0, Math.floor(clamp((t - 16.7) / .05, 0, L1.length))), 220, 560);
+  if (t > 19.4) { g.font = '700 70px "DejaVu Sans Mono", monospace'; g.fillStyle = '#fff3d6'; g.fillText(L2.slice(0, Math.floor(clamp((t - 19.4) / .04, 0, L2.length))) + (Math.floor(t * 4) % 2 ? '▌' : ''), 220, 700); }
+  if (t > 19.6) { const k = 1 + .25 * ss(seg(t, 19.6, 20.1)); push(); cam(540, 960, 1, 0, t); shape(ell(560, 840, 70 * k, 50 * k, 30), { fill: '#f72585', lw: 6 }); pop(); }
+});
+ev(16.4, 'cut'); ev(16.7, 'type', { d: .9 }); ev(19.4, 'type', { d: .5 }); ev(19.6, 'inflate');
+// H · the belly after the fifth bag of chips
+scene(20.1, t => { const n = Math.floor(clamp((t - 20.35) / .42, 0, 5)), belly = .25 + .26 * n + .03 * Math.sin(t * 9);
+  push(); cam(540, 1160, 1, 0, t); room();
+  bust('du', 540, 1450, 1, { t, belly, look: [0, .5], lid: .25, o: .1, sm: .3, brow: .4, blink: blinkAt(t, [21.4]) });
+  for (let i = 0; i < n; i++) chipsBag(140 + i * 200, 1480, .75, (hash(i) - .5) * .6);
+  pop(); bigText(`${n}×`, 860, 420, n ? pop12(t, 20.35 + (n - 1) * .42) : 0, { size: 140, shadow: '#e63946' }); });
+ev(20.1, 'cut'); for (let i = 0; i < 5; i++) ev(20.35 + i * .42, 'crunch', { i });
+// I · kiosk: more money, same goods
+scene(22.9, t => {
+  const money = seg(t, 24.4, 26.8), dear = seg(t, 27.1, 28.6);
+  push(); cam(540, 1100, 1, 0, t); kiosk(t);
+  const goods = [[230, '#e63946'], [540, '#2a9d8f'], [850, '#6a4c93']];
+  goods.forEach(([x, col], i) => { shape(rr(x - 70, 800, 140, 160, 16), { fill: col }); tagShape(x, 700, 1 + .6 * ss(dear), (2 + i + dear * (1.2 + i * .6)).toFixed(2).replace('.', ','), -.05);
+    if (t > 25.4 && t < 27.0) stroke(arc(x, 880, 110, 110, 0, TAU, 30), 8, { line: '#fff3d6' }); });
+  for (let i = 0; i < Math.floor(money * 14); i++) { const bx = 120 + (i * 73) % 840, by = 1380 - Math.floor(i / 12) * 40 - (i % 3) * 18; push(); translate(bx, by); rotate((hash(i) - .5) * .8); scale(.35); bill(0, 0, 1); pop(); }
+  bust('jimmy', 900, 1640, .8, { t, face: -.4, lid: .5, look: [-.5, -.3], o: talk(t) });
+  pop();
+  if (t > 24.4) sign(300, 300, 'MEHR GELD', pop12(t, 24.4), { fill: '#95d5b2' });
+  if (t > 25.5) sign(760, 420, 'GLEICHE WAREN', pop12(t, 25.5), { size: 60 });
+  if (t > 27.2) bigText('TEURER', 540, 1200, pop12(t, 27.2), { size: 150, shadow: '#e63946' }); });
+ev(22.9, 'cut'); ev(24.4, 'pop'); for (let i = 0; i < 14; i++) ev(24.4 + i * .17, 'tick', { i }); ev(25.5, 'pop'); ev(27.2, 'stinger');
+// J · kiosk wide: all prices up, for good
+scene(28.9, t => {
+  push(); cam(540, 1100, 1, 0, t); kiosk(t);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { const x = 150 + i * 260, y = 380 + r * 340, idx = r * 4 + i, up = idx === 5 ? seg(t, 29.4, 29.8) : seg(t, 31.4 + hash(idx) * 1.4, 31.9 + hash(idx) * 1.4);
+    const drift = t > 33.6 ? (t - 33.6) * .12 : 0;
+    tagShape(x, y - 60 * (up + drift), 1.1 + .25 * up, (1 + hash(idx) * 8 * (1 + .3 * up + drift)).toFixed(2).replace('.', ','), 0, up > 0 ? '#ffbc42' : '#ffe3a3');
+    if (up > 0) arrow(x + 95, y - 70, .45 * up, 1); }
+  pop();
+  if (t > 33.6) { push(); cam(540, 960, 1, 0, t); const flips = Math.floor((t - 33.6) * 6);
+    shape(rr(700, 1150, 280, 260, 18), { fill: '#f8f9fa', shade: () => fillOnly(rect(700, 1150, 280, 70), '#e63946') });
+    text(['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP'][flips % 9], 840, 1300, { font: '400 90px "Lilita One"', fill: INK }); pop(); } });
+ev(28.9, 'cut'); ev(29.4, 'up'); for (let i = 0; i < 8; i++) ev(31.5 + i * .19, 'up', { i }); ev(33.6, 'flip');
+// K · big burger → small burger
+scene(35.0, t => { const shrink = ss(seg(t, 39.5, 40.1)), sad = seg(t, 39.9, 40.3);
+  if (t < 40.7) { push(); cam(540, 1160, 1, 0, t); grill();
+    bust('du', 540, 1450, 1, { t, look: [0, .6], lid: .1, o: lerp(.5, .1, sad), sm: lerp(.8, -.6, sad), brow: sad, blink: blinkAt(t, [37.1]),
+      arms: [{ sh: [-110, -200], h: [-60, -110], bend: 20 }, { sh: [110, -200], h: [60, -110], bend: -20 }] });
+    burger(540, 1350 + 20 * shrink, lerp(.95, .26, shrink)); pop();
+    if (t < 39.5 && t > 36.1) sign(540, 360, 'FRÜHER', pop12(t, 36.1), { fill: '#ffd60a' });
+    if (t > 40.0) sign(540, 360, 'HEUTE', pop12(t, 40.0), { fill: '#ff8fab' }); return; }
+  push(); cam(540, 1060, 2.1, 0, t); grill(); bust('du', 540, 1420, 1, { t, look: [0, .7], lid: .4, o: 0, sm: -.8, brow: 1, lower: .2, pjit: true }); burger(540, 1290, .2); pop(); });
+ev(35.0, 'cut'); ev(36.1, 'pop'); ev(39.5, 'shrink'); ev(40.0, 'sad'); ev(40.7, 'cut');
+// L · the basket
+const ITEMS = [[icons.house, 44.71], [icons.food, 45.42], [icons.fuel, 45.84], [icons.phone, 46.67], [icons.hair, 47.13]];
+scene(41.55, t => {
+  push(); cam(540, 1150, 1, 0, t); market();
+  const shake = t > 47.96 && t < 48.6 ? Math.sin(t * 40) * .03 : 0;
+  push(); translate(620, 1460); rotate(shake); translate(-620, -1460); cart(620, 1460, 1.25, ITEMS, t); pop();
+  bust('jimmy', 230, 1560, .9, { t, face: .4, lid: .45, look: [.6, .2], o: talk(t), arms: [{ sh: [110, -200], h: [250, -180], bend: -20, fist: true }] });
+  pop();
+  termTag(t, 41.85, '> STAT. BUNDESAMT: MISST JEDEN MONAT');
+  const names = ['MIETE', 'ESSEN', 'SPRIT', 'HANDY', 'FRISEUR']; ITEMS.forEach(([_, t0], i) => { if (t > t0 && t < t0 + 1.2) sign(700, 640, names[i], pop12(t, t0), { size: 70 }); });
+  if (t > 47.96) bigText('WARENKORB', 540, 520, pop12(t, 47.96), { size: 130, shadow: '#606c38' }); });
+ev(41.55, 'cut'); ITEMS.forEach(([_, t0]) => ev(t0, 'drop')); ev(47.96, 'stinger');
+// M · 2,8 %
+scene(50.2, t => { const v = 2.8 * eo(seg(t, 53.0, 54.0));
+  push(); cam(540, 1150, 1, 0, t); inflationWorld(t); scoreboard(540, 720, v.toFixed(1).replace('.', ',') + ' %', 'OKTOBER 2026 · DEUTSCHLAND');
+  bust('jimmy', 300, 1580, .85, { t, face: .4, lid: .5, look: [.6, -.6], o: talk(t), arms: [{ sh: [110, -200], h: [240, -380], bend: -30, ang: -1 }] });
+  bust('du', 800, 1600, .8, { t, face: -.4, look: [-.4, -.8], o: .2, brow: .5 });
+  pop(); termTag(t, 50.4, '> Quelle: Destatis, Okt. 2026', { y: 1840 }); });
+ev(50.2, 'cut'); ev(53.0, 'roll', { d: 1.0 }); ev(54.0, 'stinger');
+// ———— from 0:55 the scenes follow the recorded text (ElevenLabs history, 27.11.) ————
+// O1 · "Klingt nach wenig?" — then the narrator laughs quietly
+scene(55.6, t => {
+  if (t < 57.0) { push(); cam(540, 1160, 1, 0, t); vault(); bust('du', 540, 1450, 1, { t, lid: .6, look: [0, 0], sm: -.1, o: .05, blink: blinkAt(t, [56.4]) }); pop();
+    sign(540, 420, 'KLINGT NACH WENIG?', pop12(t, 55.75), { size: 64 }); return; }
+  const bounce = 8 * Math.abs(Math.sin((t - 57.0) * 14)) * (t < 58.8 ? 1 : 0);
+  push(); cam(540, 1060, 2.0, 0, t); vault(); translate(0, -bounce); bust('jimmy', 540, 1420, 1, { t, lid: .75, look: [0, 0], o: .25 + .3 * talk(t), sm: .7, brow: .3 }); pop(); });
+ev(55.6, 'cut'); ev(55.75, 'pop'); ev(57.0, 'cut');
+// O2 · half the value after about 25 years
+scene(58.84, t => { const yr = Math.round(lerp(2026, 2051, eio(seg(t, 61.3, 63.1)))), cut = seg(t, 63.85, 64.15);
+  push(); cam(540, 1150, 1, 0, t); vault();
+  bill(540, 900, 1.6, -.04, cut ? eo(cut) : 0); if (t > 63.3 && t < 64.4) scissors(540 - lerp(260, 0, seg(t, 63.3, 63.95)), 900, 1.2, Math.abs(Math.sin(t * 18)));
+  bust('du', 220, 1640, .7, { t, face: .5, look: [.7, -.4], brow: 1, o: cut ? .8 : .2, mw: 1.2, pjit: cut > 0, jit: cut ? 4 : 0 });
+  pop();
+  bigText(String(yr), 540, 420, 1, { size: 170, shadow: '#081c15', fill: '#d8f3dc' }); termTag(t, 59.0, '> bei 2,8 % pro Jahr', { y: 620 });
+  if (cut > 0) bigText('NUR NOCH HALB', 540, 1250, pop12(t, 64.0), { size: 100, shadow: '#e63946' }); });
+ev(58.84, 'cut'); ev(61.3, 'roll', { d: 1.8 }); ev(63.3, 'snip'); ev(64.0, 'stinger');
+// P · even at the ECB's 2 %: about 35 years
+scene(64.97, t => { const n = Math.round(35 * eo(seg(t, 68.2, 69.4)));
+  push(); cam(540, 1150, 1, 0, t); vault(); bill(540, 1000, 1.2, .03, .7); bust('jimmy', 820, 1640, .75, { t, face: -.4, lid: .5, look: [-.6, -.4], o: talk(t) }); pop();
+  sign(540, 330, 'EZB-ZIEL: 2 %', pop12(t, 65.3), { size: 66 });
+  bigText(`${n} JAHRE`, 540, 560, t > 68.1 ? 1 : 0, { size: 150, shadow: '#081c15', fill: '#d8f3dc' }); });
+ev(64.97, 'cut'); ev(65.3, 'pop'); ev(68.2, 'roll', { d: 1.2 });
+// Q · "Du fragst dich, warum will die EZB überhaupt 2 % und nicht 0?" — "Wegen der Konjunktur."
+scene(70.1, t => {
+  push(); cam(540, 1160, 1, 0, t); hallway(t);
+  const shrug = seg(t, 73.3, 73.6);
+  bust('du', 280, 1450, .9, { t, face: .5, look: [.7, -.2], brow: .8, o: 0, sm: -.2 });
+  bust('jimmy', 780, 1450, .95, { t, face: -.4, lid: .55, look: [-.6, 0], o: talk(t),
+    arms: [{ sh: [-110, -200], h: [lerp(-150, -230, shrug), lerp(-40, -200, shrug)], bend: 20 }, { sh: [110, -200], h: [lerp(150, 230, shrug), lerp(-40, -200, shrug)], bend: -20 }] });
+  pop();
+  if (t > 70.3 && t < 71.3) sign(280, 760, '?', pop12(t, 70.3), { size: 110, w: 130 });
+  if (t > 71.3 && t < 74.8) bigText('2 % ≠ 0 %?', 540, 460, pop12(t, 71.3), { size: 120, shadow: '#8d6e4f' });
+  if (t > 74.95) sign(540, 460, 'KONJUNKTUR', pop12(t, 74.95), { size: 96, fill: '#ffbc42' }); });
+ev(70.1, 'cut'); ev(70.3, 'pop'); ev(71.3, 'pop'); ev(73.3, 'shrug'); ev(74.95, 'stinger');
+// R · a little inflation keeps the wheel turning; whoever expects prices to rise buys today
+scene(76.2, t => { const spin = (t - 76.2) * 3.2;
+  push(); cam(540, 1150, 1, 0, t); park();
+  wheel(560, 950, 330, t, spin); creature(560, 1230, .75, t, { cym: false, look: [.6, 0], o: .5, bob: 18 * Math.abs(Math.sin(t * 14)) });
+  const run = seg(t, 79.1, 80.9);
+  bust('du', lerp(1300, 860, eo(run)), 1600, .75, { t, face: -.6, look: [-.6, 0], o: .4, sm: .6, jit: 2, arms: [{ sh: [-110, -200], h: [-190, -20], bend: 20, fist: true, prop: h => { push(); translate(h[0], h[1] + 60); shape(rr(-60, 0, 120, 130, 12), { fill: '#e76f51' }); pop(); } }] });
+  pop();
+  sign(560, 380, 'WIRTSCHAFT', pop12(t, 76.4), { size: 80, fill: '#c5e1a5' });
+  if (t > 79.1 && t < 81.1) sign(560, 1180, 'MORGEN TEURER', pop12(t, 79.1), { size: 60, fill: '#ff8fab' });
+  if (t > 81.14) bigText('HEUTE KAUFEN!', 540, 1250, pop12(t, 81.14), { size: 110, shadow: '#7cb342' }); });
+ev(76.2, 'cut'); ev(76.4, 'pop'); ev(79.1, 'run', { d: 1.8 }); ev(81.14, 'stinger');
+// S · if prices fall, everyone waits
+scene(82.3, t => {
+  push(); cam(540, 1150, 1, 0, t); grey();
+  arrow(860, 520 + 160 * seg(t, 82.5, 83.4), 1.1, -1, '#495057');
+  text(`${(10 - 2 * seg(t, 82.5, 83.4)).toFixed(2).replace('.', ',')} €`, 860, 380, { font: '400 90px "Lilita One"', fill: INK });
+  clock(230, 420, 120, t); bench(540, 1330);
+  bust('du', 380, 1330, .8, { t, lid: .55, look: [0, 0], sm: -.2 }); bust('ben', 700, 1330, .8, { t, lid: .7, look: [-.3, 0], mw: .6 });
+  pop();
+  if (t > 83.85) sign(540, 600, 'WARTEN …', pop12(t, 83.85), { size: 70 }); });
+ev(82.3, 'cut'); ev(82.5, 'down'); ev(83.85, 'pop');
+// T · "[drohend] Du würdest dir trotzdem heute eine TK-Pizza in die Röhre schieben …" — then a sigh
+const kitchen = () => { bandsW(['#f2cc8f', '#ebc07f', '#e3b46f'], -1200, 1500);
+  for (let i = 0; i < 8; i++) for (let k = 0; k < 5; k++) fillOnly(rect(i * 150 - 60 + (k % 2) * 75, 200 + k * 110, 140, 100), '#e8b97a', { boil: .2 });
+  shape(rect(-2000, 1450, 5000, 900), { fill: '#81b29a' }); };
+function oven(x, y, open) {
+  shape(rr(x - 250, y - 260, 500, 520, 24), { fill: '#adb5bd', shade: () => fillOnly(rect(x + 150, y - 260, 100, 520), '#8a939b') });
+  for (let i = 0; i < 4; i++) shape(ell(x - 150 + i * 100, y - 205, 22, 22, 14), { fill: '#495057', lw: 5 });
+  push(); translate(x, y + 200); scale(1, Math.cos(open * 1.25)); translate(-x, -(y + 200));
+  shape(rr(x - 210, y - 140, 420, 340, 20), { fill: '#6c757d' }); shape(rr(x - 160, y - 90, 320, 200, 14), { fill: '#f4a261' });
+  pop();
+}
+function pizza(x, y, s) { push(); translate(x, y); scale(s);
+  shape(ell(0, 0, 150, 46, 30), { fill: '#e9a84c', shade: () => { fillOnly(ell(0, -4, 120, 34, 24), '#d62828'); for (let i = 0; i < 7; i++) dot(-80 + i * 27, -8 + (i % 2) * 14, 9, '#ffd166'); } });
+  pop(); }
+scene(84.9, t => {
+  if (t < 91.45) {
+    const push_ = seg(t, 86.0, 87.6), open = 1 - seg(t, 87.6, 88.0) * 1;
+    push(); cam(540, 1150, 1, 0, t); kitchen(); oven(720, 1180, t < 85.8 ? 0 : open);
+    pizza(lerp(380, 720, eo(push_)), lerp(1080, 1180, eo(push_)), lerp(1, .75, push_));
+    bust('du', 300, 1560, .85, { t, face: .6, look: [.7, .3], sm: t > 88.5 ? -.5 : .5, o: .1, brow: t > 88.5 ? .8 : 0,
+      arms: [{ sh: [110, -200], h: [lerp(120, 380, eo(push_)), -230], bend: -20 }] });
+    pop();
+    if (t > 85.0 && t < 86.0) sign(540, 420, 'TK-PIZZA', pop12(t, 85.0), { size: 80, fill: '#ffbc42' });
+    if (t > 88.5) { push(); cam(540, 960, 1, 0, t); shape(ell(320, 560, 260, 130, 40), { fill: '#fff3d6' }); shape(ell(300, 720, 30, 20, 16), { fill: '#fff3d6' }); shape(ell(290, 790, 16, 12, 12), { fill: '#fff3d6' });
+      text('Morgen billiger?', 320, 566, { font: '400 54px "Lilita One"', fill: INK }); pop(); }
+    return; }
+  push(); cam(540, 1060, 2.0, 0, t); kitchen(); translate(0, 6 * seg(t, 91.5, 92.0)); bust('jimmy', 540, 1420, 1, { t, lid: .8, look: [0, .3], o: .2 * talk(t), sm: -.2, brow: .4 }); pop(); });
+ev(84.9, 'cut'); ev(85.0, 'pop'); ev(85.8, 'flap'); ev(86.0, 'swish'); ev(87.6, 'flap'); ev(88.5, 'pop'); ev(91.45, 'cut'); ev(91.5, 'sad');
+// V · outro
+scene(92.6, t => {
+  push(); cam(540, 1080, 1.6, 0, t); inflationWorld(t);
+  const wave = Math.sin(t * 10) * .5;
+  bust('jimmy', 540, 1420, 1, { t, lid: .3, look: [0, 0], o: talk(t), sm: .5, arms: [{ sh: [110, -200], h: [220 + 30 * wave, -360], bend: -40, ang: -1.2 + wave * .4 }] });
+  pop();
+  bigText('JIMMY ERKLÄRT', 540, 330, pop12(t, 92.7), { size: 110, shadow: '#3a0ca3', fill: '#ffbc42' });
+  if (t > 93.6) { const k = pop12(t, 93.6) * (1 + .05 * Math.sin(t * 8)); push(); cam(540, 960, 1, 0, t); sign(540, 520, '+ ABO', k, { size: 90, fill: '#f72585' }); pop(); } });
+ev(92.6, 'cut'); ev(92.7, 'title'); ev(93.6, 'pop');
+
+
+// ———— new intro, take 1 of 1.12.: "Damit du … endest. [Pause] und deinen … geklaut zu haben [Pause] erkläre ich dir jetzt, wieso du dir nichts mehr leisten kannst."
+// take 2 ("Das ganze liegt an der Inflation. Und damit … anfängt zu spielen. [Pause] Erkläre ich es dir jetzt.") plays over the old scenes E/F via warp()
+const INTRO = [], INTRO_EV = [];
+INTRO.push([0, t => { const u = seg(t, 0, 3.05), panic = seg(t, 1.3, 1.6);
+  push(); cam(540, 1130, 1 + .08 * u, 0, t); pizzeria(t); receipt(560, 1380, 1, -.12);
+  bust('date', 820, 1300, .95, { t, face: -.6, look: [-.6, .2], lid: .35 + .2 * panic, sm: -.2 * panic, blink: blinkAt(t, [.8]), arms: [{ sh: [-120, -200], h: [-160, 10], bend: 20 }] });
+  bust('du', 270, 1320, 1, { t, face: .5, look: panic ? [0, .7] : [.6, 0], brow: panic, jit: 5 * panic, pjit: panic > 0, sweat: panic > .5, o: .25 * panic, sm: -.6 * panic, blink: blinkAt(t, [.5]),
+    arms: [{ sh: [110, -200], h: [180, -40], bend: -30, prop: h => wallet(h, panic, t) }] });
+  pop(); }]);
+INTRO.push([3.05, t => { const lt = t - 3.05, point = backE(seg(lt, 1.15, 1.45));
+  push(); cam(540, 1150, 1, 0, t); hallway(t);
+  bust('ben', 760, 1420, 1, { t, face: -.4, lid: .55, look: [-.5, 0], o: .12 + .1 * Math.abs(Math.sin(on12(t) * 7)), mw: .7, arms: [{ sh: [-110, -200], h: [-40, -260], bend: 40, fist: true }] });
+  bust('du', lerp(-200, 260, eo(seg(lt, 0, .45))), 1440, 1, { t, face: .6, look: [.7, 0], brow: -1, o: .4 * seg(lt, 1.15, 1.3), sm: -.4, jit: 2,
+    arms: [{ sh: [110, -200], h: [lerp(150, 330, point), lerp(-60, -260, point)], bend: -20, ang: -.2 }] });
+  pop(); }]);
+INTRO.push([5.04, t => { const lt = t - 5.04, twitch = lt > 1.0 && lt < 1.2;
+  push(); cam(760, 1060, 2.2 + .06 * seg(lt, 0, 2.0), 0, t); hallway(t);
+  bust('ben', 760, 1420, 1, { t, face: -.1, lid: twitch ? .3 : .6, look: lt > .6 ? [0, 0] : [-.6, 0], o: lt < .7 ? .12 + .1 * Math.abs(Math.sin(on12(t) * 7)) : 0, mw: .7, lower: .15,
+    arms: lt < .7 ? [{ sh: [-110, -200], h: [-40, -260], bend: 40, fist: true }] : [] });
+  pop(); }]);
+INTRO.push([7.1, t => { const lt = t - 7.1, aim = seg(lt, 2.3, 2.5), open = lt > 2.55 ? backE(seg(lt, 2.55, 2.9), .5) : 0;
+  push(); cam(540, 1180, 1.05, 0, t); hallway(t); portal(760, 820, 190, t, open);
+  bust('jimmy', 330, 1430, 1.05, { t, face: .3, lid: .45, look: lt > 2.7 ? [.8, 0] : [0, 0], o: talk(t), sm: .1, blink: blinkAt(t, [7.9]),
+    arms: [{ sh: [110, -200], h: [lerp(130, 230, aim), lerp(-40, -170, aim)], bend: -30, prop: h => priceGun(h, t, aim * (lt < 2.65 ? 1 : .5)) }] });
+  pop(); }]);
+INTRO_EV.push({ t: 0, type: 'cue' }, { t: 1.3, type: 'panic' }, { t: 3.05, type: 'cut' }, { t: 4.2, type: 'point' }, { t: 5.04, type: 'cut' }, { t: 6.05, type: 'blip' },
+  { t: 7.1, type: 'cut' }, { t: 9.4, type: 'aim' }, { t: 9.65, type: 'portal' });
+
+window.render = function (t) {
+  REAL = t;
+  frame(t); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  if (t < NEWCUT) { let cur = INTRO[0][1]; for (const [t0, fn] of INTRO) if (t >= t0) cur = fn; cur(t); return; }
+  const ts = warp(t); let cur = SC[0][1]; for (const [t0, fn] of SC) if (ts >= t0) cur = fn; cur(ts);
+};
+window.TEXTS = t => [];
+window.EV = [...EV.filter(e => e.t >= 9.25).map(e => ({ ...e, t: unwarp(e.t) })).filter(e => e.t !== null).map(e => ({ ...e, t: +e.t.toFixed(3) })), ...INTRO_EV, { t: S3, type: 'cut' }, { t: S6, type: 'cut' }].sort((a, b) => a.t - b.t);
+await document.fonts.load('700 54px Fredoka'); await document.fonts.load('400 100px "Lilita One"');
+render(0); window.READY = true;
+</script></body></html>
