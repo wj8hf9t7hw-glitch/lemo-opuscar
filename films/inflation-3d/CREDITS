@@ -1,0 +1,15 @@
+«Jimmy erklärt: Inflation, Teil 1 — 3D»  ·  1080×1920, 30 fps, 98,6 s
+Stil: Brick Toy (styles/brick-toy) — Film und alle Inhalte gehören dem Nutzer.
+
+Stimme        films/inflation-full/voice/stimme_v4.wav — unverändert aus der 2D-Fassung übernommen.
+Sound-Design  Komplett im Code synthetisiert (mix.py + core/audio/sfx.py). Keine Samples, keine Musik.
+3D-Assets     Poly Haven, CC0 (siehe core/assets/polyhaven/SOURCES.md):
+              photo_studio_loft_hall HDRI, american_walnut_veneer (diff/nor/rough), tea_set_01, desk_lamp_arm_01
+Steine        Steine, Figuren, Requisiten und Sets prozedural im Code gebaut
+              (bricks.js / figures.js / props.js / sets.js). Nur generische Klemmbaustein-Formen:
+              keine Marken, keine Logos, keine Minifiguren-Silhouette, keine realen Personen.
+              Burger ohne Marke, 100er-Schein frei erfunden (kein echtes Banknoten-Design).
+Schriften     Fredoka, Lilita One (core/fonts) — SIL Open Font License 1.1.
+              Terminal-Schrift: systemeigene Monospace (DejaVu Sans Mono, Fallback ui-monospace).
+Code          three.js (MIT), GTAOPass aus three/addons; Post-Chain post3d.js eigenentwickelt.
+Daten         Inflationsrate 2,8 % — Quelle: Destatis, Oktober 2026 (wie in der 2D-Fassung).
